@@ -1,83 +1,62 @@
 @echo off
 setlocal enabledelayedexpansion
+cd /d "%USERPROFILE%\Documents\SistemaMedico"
 
-REM ============================================================
-REM  RESPALDO SEMANAL - Sistema Medico
-REM  Copia el .xlsm a la carpeta de Respaldos con la fecha
-REM  Mantiene los ultimos 12 respaldos y borra los mas viejos
-REM ============================================================
+:MENU
+cls
+echo.
+echo ============================================================
+echo   GESTOR DE RESPALDOS - SISTEMA MEDICO
+echo ============================================================
+echo.
+echo   [1] Respaldo SEMANAL (Guardar copia local en esta PC)
+echo   [2] Respaldo MENSUAL (Crear archivo y subir a GitHub)
+echo   [3] Salir
+echo.
+echo ============================================================
+choice /c 123 /n /m "Seleccione una opcion (1, 2 o 3) y presione Enter: "
 
-REM --- CONFIGURACION ---
-set "CARPETA_SISTEMA=C:\SistemaMedico"
-set "CARPETA_RESPALDOS=C:\SistemaMedico\Respaldos"
-set "ARCHIVO_ORIGEN=%CARPETA_SISTEMA%\SistemaMedico.xlsm"
+if errorlevel 3 goto FIN
+if errorlevel 2 goto RESPALDO_GIT
+if errorlevel 1 goto RESPALDO_LOCAL
+
+
+:RESPALDO_LOCAL
+echo.
+echo Iniciando respaldo semanal...
+set "CARPETA_RESPALDOS=%USERPROFILE%\Documents\SistemaMedico\Respaldos"
+set "ARCHIVO_ORIGEN=SistemaMedico.xlsm"
 set "MAX_RESPALDOS=12"
 
-REM --- FECHA DE HOY ---
 for /f "tokens=2 delims==" %%a in ('wmic OS Get localdatetime /value') do set "dt=%%a"
 set "FECHA=!dt:~0,4!-!dt:~4,2!-!dt:~6,2!"
-
-REM --- NOMBRE DEL RESPALDO ---
 set "ARCHIVO_DESTINO=%CARPETA_RESPALDOS%\SistemaMedico_%FECHA%_semanal.xlsm"
 
-echo.
-echo ============================================================
-echo   RESPALDO SEMANAL - SISTEMA MEDICO
-echo ============================================================
-echo.
-
-REM --- VERIFICAR QUE EXISTE EL ARCHIVO ORIGEN ---
 if not exist "%ARCHIVO_ORIGEN%" (
-    echo [ERROR] No se encontro el archivo:
-    echo         %ARCHIVO_ORIGEN%
-    echo.
-    echo Verifique que el archivo SistemaMedico.xlsm este en:
-    echo         %CARPETA_SISTEMA%
-    echo.
+    echo [ERROR] No se encontro SistemaMedico.xlsm en esta carpeta.
     pause
-    exit /b 1
+    goto MENU
 )
 
-REM --- CREAR CARPETA DE RESPALDOS SI NO EXISTE ---
-if not exist "%CARPETA_RESPALDOS%" (
-    mkdir "%CARPETA_RESPALDOS%"
-    echo [INFO] Carpeta de respaldos creada:
-    echo        %CARPETA_RESPALDOS%
-    echo.
-)
+if not exist "%CARPETA_RESPALDOS%" mkdir "%CARPETA_RESPALDOS%"
 
-REM --- VERIFICAR QUE EXCEL NO TENGA EL ARCHIVO ABIERTO ---
-if exist "%CARPETA_SISTEMA%\~$SistemaMedico.xlsm" (
-    echo [ADVERTENCIA] El archivo parece estar abierto en Excel.
-    echo.
-    echo Cierre Excel antes de ejecutar el respaldo para evitar
-    echo copiar un archivo a medio guardar.
-    echo.
+if exist "~$SistemaMedico.xlsm" (
+    echo [ADVERTENCIA] El archivo esta abierto en Excel.
+    echo               Cierrelo antes de hacer el respaldo.
     pause
-    exit /b 1
+    goto MENU
 )
 
-REM --- COPIAR ---
 echo Copiando archivo...
-echo   Origen:  %ARCHIVO_ORIGEN%
-echo   Destino: %ARCHIVO_DESTINO%
-echo.
-
 copy /Y "%ARCHIVO_ORIGEN%" "%ARCHIVO_DESTINO%" >nul
 if errorlevel 1 (
-    echo [ERROR] Fallo la copia del archivo.
-    echo         Verifique permisos y espacio en disco.
-    echo.
+    echo [ERROR] Fallo la copia. Verifique permisos.
     pause
-    exit /b 1
+    goto MENU
 )
 
 echo [OK] Copia realizada correctamente.
-echo.
-
-REM --- ROTACION: MANTENER SOLO LOS ULTIMOS 12 RESPALDOS ---
 echo Verificando rotacion de respaldos...
-
 set /a CONTADOR=0
 for /f "delims=" %%f in ('dir /b /o-d "%CARPETA_RESPALDOS%\SistemaMedico_*_semanal.xlsm" 2^>nul') do (
     set /a CONTADOR+=1
@@ -87,27 +66,57 @@ for /f "delims=" %%f in ('dir /b /o-d "%CARPETA_RESPALDOS%\SistemaMedico_*_seman
     )
 )
 
-REM --- RESUMEN FINAL ---
 echo.
 echo ============================================================
-echo   RESPALDO COMPLETADO
+echo   RESPALDO LOCAL COMPLETADO
 echo ============================================================
+echo   Archivo generado: SistemaMedico_%FECHA%_semanal.xlsm
 echo.
-echo   Fecha del respaldo:  %FECHA%
-echo   Archivo generado:    SistemaMedico_%FECHA%_semanal.xlsm
-echo   Ubicacion:           %CARPETA_RESPALDOS%
-echo.
+pause
+goto MENU
 
-set /a TOTAL=0
-for /f "delims=" %%f in ('dir /b "%CARPETA_RESPALDOS%\SistemaMedico_*_semanal.xlsm" 2^>nul') do set /a TOTAL+=1
-echo   Respaldos disponibles: %TOTAL% de %MAX_RESPALDOS% maximo
+
+:RESPALDO_GIT
+echo.
+echo Iniciando respaldo mensual en GitHub...
+for /f "tokens=2 delims==" %%a in ('wmic OS Get localdatetime /value') do set "dt=%%a"
+set "ANIO=!dt:~0,4!"
+set "MES=!dt:~4,2!"
+
+REM Creamos un nombre con el mes, ej: SistemaMedico_2026-12_Mensual.xlsm
+set "ARCHIVO_MENSUAL=SistemaMedico_!ANIO!-!MES!_Mensual.xlsm"
+
+if not exist "SistemaMedico.xlsm" (
+    echo [ERROR] No se encontro SistemaMedico.xlsm.
+    pause
+    goto MENU
+)
+
+if exist "~$SistemaMedico.xlsm" (
+    echo [ADVERTENCIA] El archivo esta abierto en Excel.
+    echo               Cierrelo antes de subirlo a GitHub.
+    pause
+    goto MENU
+)
+
+echo [1/3] Creando copia del mes: %ARCHIVO_MENSUAL%...
+copy /Y "SistemaMedico.xlsm" "%ARCHIVO_MENSUAL%" >nul
+
+echo [2/3] Guardando cambios en Git...
+git add .
+git commit -m "Respaldo Mensual - %ARCHIVO_MENSUAL%"
+echo.
+echo [3/3] Subiendo a GitHub...
+git push origin main
+
 echo.
 echo ============================================================
+echo   RESPALDO EN GITHUB COMPLETADO
+echo ============================================================
+echo   Archivo subido: %ARCHIVO_MENSUAL%
 echo.
+pause
+goto MENU
 
-REM --- PREGUNTAR SI ABRIR LA CARPETA ---
-set /p ABRIR="Desea abrir la carpeta de respaldos? (S/N): "
-if /i "!ABRIR!"=="S" start "" "%CARPETA_RESPALDOS%"
-
-endlocal
+:FIN
 exit /b 0
